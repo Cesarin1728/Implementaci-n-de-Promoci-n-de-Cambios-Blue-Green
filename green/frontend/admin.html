@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Backoffice - Panel de Administrador</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .tab { display: none; }
+        .tab.active { display: block; }
+        
+        .chat-box { height: 350px; overflow-y: auto; font-family: monospace; }
+        .msg-huesped { background: #e1f5fe; padding: 8px; border-radius: 5px; margin-bottom: 5px; border-left: 4px solid #03a9f4; }
+        .msg-admin { background: #e8f5e9; padding: 8px; border-radius: 5px; margin-bottom: 5px; text-align: right; border-right: 4px solid #4caf50; }
+        .msg-system { text-align: center; color: #6c757d; font-size: 13px; font-style: italic; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1050; justify-content: center; align-items: center; }
+    </style>
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-expand-lg navbar-white bg-white shadow-sm mb-4 p-3">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1 fw-bold text-dark">Panel de Control - Administrador</span>
+            <div class="d-flex gap-3 align-items-center">
+                <a href="index.html" class="text-decoration-none fw-bold text-primary">Ver Catálogo del Hotel</a>
+                <button class="btn btn-outline-danger fw-bold" onclick="localStorage.clear(); window.location.href='login.html'">Cerrar Sesión</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4">
+        <div class="mb-4 d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-primary nav-btn active" onclick="window.showTab('tab-cuartos')">Gestión de Cuartos</button>
+            <button class="btn btn-outline-primary nav-btn" onclick="window.showTab('tab-reservas')">Todas las Reservas</button>
+            <button class="btn btn-outline-primary nav-btn" onclick="window.showTab('tab-huespedes')">Gestión de Huéspedes</button>
+            <button class="btn btn-outline-primary nav-btn" onclick="window.showTab('tab-chat')">Chat</button>
+        </div>
+
+        <div class="card shadow-sm border-0 mb-5">
+            <div class="card-body p-4">
+                
+                <div id="tab-cuartos" class="tab active">
+                    <h4 class="mb-3 text-secondary">Dar de Alta Nuevo Cuarto</h4>
+                    <form id="form-cuarto" class="row g-3 bg-light p-3 rounded border align-items-end mb-4">
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Nombre</label>
+                            <input type="text" class="form-control" id="c-nombre" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Descripción</label>
+                            <input type="text" class="form-control" id="c-detalles" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-bold">Precio $</label>
+                            <input type="number" class="form-control" id="c-precio" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Capacidad</label>
+                            <input type="text" class="form-control" id="c-espacio" required>
+                        </div>
+                        <div class="col-md-9">
+                            <label class="form-label fw-bold">Fotografía</label>
+                            <input type="file" class="form-control" id="c-imagen" accept="image/*" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-success w-100 fw-bold">Subir Cuarto</button>
+                        </div>
+                    </form>
+                    
+                    <h4 class="text-secondary mt-5 mb-3">Inventario de Cuartos</h4>
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered align-middle text-center">
+                            <thead class="table-dark"><tr><th>ID</th><th>Fotografía</th><th>Nombre</th><th>Precio</th><th>Capacidad</th><th>Acciones</th></tr></thead>
+                            <tbody id="lista-cuartos"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="tab-reservas" class="tab">
+                    <h4 class="mb-3 text-secondary">Historial General de Reservas</h4>
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered align-middle text-center">
+                            <thead class="table-dark"><tr><th>Folio</th><th>Huésped ID</th><th>Habitación</th><th>Llegada</th><th>Noches</th><th>Ingreso ($)</th><th>Acciones</th></tr></thead>
+                            <tbody id="lista-reservas"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="tab-huespedes" class="tab">
+                    <h4 class="mb-3 text-secondary">Directorio de Huéspedes</h4>
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered align-middle text-center">
+                            <thead class="table-dark"><tr><th>ID Huésped</th><th>Nombre de Usuario</th><th>Membresía</th><th>Acciones Críticas</th></tr></thead>
+                            <tbody id="lista-huespedes"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="tab-chat" class="tab">
+                    <h4 class="mb-3 text-secondary">Centro de Soporte (WebSockets)</h4>
+                    <div class="chat-box border bg-light p-3 rounded mb-3" id="chat-box">
+                        <div class="text-center text-muted mt-5">Conectando al servidor...</div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-3">
+                            <input type="number" class="form-control" id="chat-id-cliente" placeholder="ID del Huésped" required>
+                        </div>
+                        <div class="col-md-7">
+                            <input type="text" class="form-control" id="chat-input" placeholder="Escribe tu respuesta aquí..." required>
+                        </div>
+                        <div class="col-md-2">
+                            <button id="chat-send" class="btn btn-primary w-100 fw-bold">Enviar</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-editar" class="modal-overlay">
+        <div class="card p-4 shadow" style="width: 450px;">
+            <h4 class="text-primary fw-bold mb-3">Editar Habitación</h4>
+            <form id="form-editar-cuarto">
+                <input type="hidden" id="e-id">
+                <div class="mb-2">
+                    <label class="form-label fw-bold">Nombre</label>
+                    <input type="text" class="form-control" id="e-nombre" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-bold">Detalles</label>
+                    <input type="text" class="form-control" id="e-detalles" required>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label fw-bold">Precio ($)</label>
+                        <input type="number" class="form-control" id="e-precio" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-bold">Capacidad</label>
+                        <input type="text" class="form-control" id="e-espacio" required>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Actualizar Imagen (Opcional)</label>
+                    <input type="file" class="form-control" id="e-imagen" accept="image/*">
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-editar').style.display='none'">Cancelar</button>
+                    <button type="submit" class="btn btn-warning fw-bold" id="btn-guardar-edicion">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { cuartoAdapter, reservaAdapter } from './src/presentation/app.js';
+        import { ChatAdapter } from './src/infrastructure/websocket/ChatAdapter.js';
+
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = "login.html";
+
+        const payloadBase64 = token.split('.')[1];
+        const userPayload = JSON.parse(atob(payloadBase64));
+        if (userPayload.rol !== 'Administrador') window.location.href = "index.html";
+
+        window.showTab = (tabId) => {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => {
+                b.classList.remove('active', 'btn-primary', 'text-white');
+                b.classList.add('btn-outline-primary');
+            });
+            document.getElementById(tabId).classList.add('active');
+            if (event && event.target) {
+                event.target.classList.remove('btn-outline-primary');
+                event.target.classList.add('active', 'btn-primary', 'text-white');
+            }
+        };
+
+        let cuartosEnMemoria = [];
+        const cargarCuartos = async () => {
+            try {
+                cuartosEnMemoria = await cuartoAdapter.listarTodos();
+                document.getElementById('lista-cuartos').innerHTML = cuartosEnMemoria.map(c => `
+                    <tr>
+                        <td class="fw-bold">#${c.id}</td>
+                        <td><img src="${c.imagen_url}" width="60" class="rounded"></td>
+                        <td>${c.nombre}</td>
+                        <td class="text-success fw-bold">$${c.precio}</td>
+                        <td>${c.espacio}</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning fw-bold" onclick="window.abrirModalEditar(${c.id})">Editar</button>
+                            <button class="btn btn-sm btn-danger fw-bold" onclick="window.eliminarCuarto(${c.id})">Borrar</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) { console.error(e); }
+        };
+
+        document.getElementById('form-cuarto').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span> Subiendo...`; 
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('nombre', document.getElementById('c-nombre').value);
+            formData.append('detalles', document.getElementById('c-detalles').value);
+            formData.append('precio', document.getElementById('c-precio').value);
+            formData.append('espacio', document.getElementById('c-espacio').value);
+            formData.append('imagen', document.getElementById('c-imagen').files[0]);
+
+            try {
+                const response = await fetch('http://localhost:8000/api/cuartos/', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                if (!response.ok) throw new Error();
+                alert('¡Cuarto creado exitosamente!');
+                document.getElementById('form-cuarto').reset();
+                cargarCuartos();
+            } catch { alert('Fallo al crear el cuarto.'); }
+            finally { btn.innerHTML = "Subir Cuarto"; btn.disabled = false; }
+        });
+
+        window.abrirModalEditar = (id) => {
+            const cuarto = cuartosEnMemoria.find(c => c.id === id);
+            if(cuarto) {
+                document.getElementById('e-id').value = cuarto.id;
+                document.getElementById('e-nombre').value = cuarto.nombre;
+                document.getElementById('e-detalles').value = cuarto.detalles;
+                document.getElementById('e-precio').value = cuarto.precio;
+                document.getElementById('e-espacio').value = cuarto.espacio;
+                document.getElementById('modal-editar').style.display = 'flex';
+            }
+        };
+
+        document.getElementById('form-editar-cuarto').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-guardar-edicion');
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span> Actualizando...`; btn.disabled = true;
+
+            const id = document.getElementById('e-id').value;
+            const formData = new FormData();
+            formData.append('nombre', document.getElementById('e-nombre').value);
+            formData.append('detalles', document.getElementById('e-detalles').value);
+            formData.append('precio', document.getElementById('e-precio').value);
+            formData.append('espacio', document.getElementById('e-espacio').value);
+
+            const nuevaImagen = document.getElementById('e-imagen').files[0];
+            if(nuevaImagen) formData.append('imagen', nuevaImagen);
+
+            try {
+                const response = await fetch(`http://localhost:8000/api/cuartos/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                if (!response.ok) throw new Error();
+                alert('¡Habitación actualizada correctamente!');
+                document.getElementById('modal-editar').style.display = 'none';
+                cargarCuartos();
+            } catch { alert('Error al actualizar.'); }
+            finally { btn.innerHTML = "Guardar Cambios"; btn.disabled = false; }
+        });
+
+        window.eliminarCuarto = async (id) => {
+            if(!confirm("¿Deseas eliminar la Habitación #" + id + "?")) return;
+            try {
+                await fetch(`http://localhost:8000/api/cuartos/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                cargarCuartos();
+            } catch(e) { alert("Error al borrar."); }
+        };
+
+        const cargarReservas = async () => {
+            try {
+                const reservas = await reservaAdapter.listarTodas(token);
+                document.getElementById('lista-reservas').innerHTML = reservas.map(r => `
+                    <tr>
+                        <td class="fw-bold">#${r.id}</td>
+                        <td>${r.huespedId || r.id_huesped}</td>
+                        <td>C-${r.cuartoId}</td>
+                        <td>${r.fecha ? r.fecha.split('T')[0] : '—'}</td>
+                        <td>${r.noches}</td>
+                        <td class="text-success fw-bold">$${r.costo}</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger fw-bold" onclick="window.eliminarReservaAdmin(${r.id})">Borrar</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch { }
+        };
+
+        window.eliminarReservaAdmin = async (id) => {
+            if(!confirm("¿Estás seguro de que deseas eliminar la Reserva #" + id + " de este huésped?")) return;
+            try {
+                const response = await fetch(`http://localhost:8000/api/reservas/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) throw new Error();
+                alert('Reserva eliminada con éxito.');
+                cargarReservas(); 
+            } catch(e) { 
+                alert("Error al intentar eliminar la reserva."); 
+            }
+        };
+
+        const cargarHuespedes = async () => {
+            try {
+                const res = await fetch('http://localhost:8000/api/huespedes/', { headers: { 'Authorization': `Bearer ${token}` } });
+                const data = await res.json();
+                document.getElementById('lista-huespedes').innerHTML = data.map(h => `
+                    <tr>
+                        <td class="fw-bold">${h.id || h.ID_Huesped}</td>
+                        <td>${h.username || h.Username}</td>
+                        <td><span class="badge ${h.miembro ? 'bg-warning text-dark' : 'bg-secondary'}">${h.miembro ? ' Premium' : 'Estándar'}</span></td>
+                        <td><button class="btn btn-sm btn-danger fw-bold" onclick="window.eliminarHuesped(${h.id || h.ID_Huesped})">Eliminar huesped</button></td>
+                    </tr>
+                `).join('');
+            } catch { }
+        };
+
+        window.eliminarHuesped = async (id) => {
+            if(!confirm(" Se borrarán también sus reservas.")) return;
+            try {
+                await fetch(`http://localhost:8000/api/huespedes/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+                cargarHuespedes();
+                cargarReservas();
+            } catch { }
+        };
+
+        const chatBox = document.getElementById('chat-box');
+        const chatInstance = new ChatAdapter('ws://localhost:8000');
+        
+        chatInstance.conectar(token, msgRaw => {
+            if(chatBox.innerHTML.includes("Conectando al servidor...")) {
+                chatBox.innerHTML = '';
+            }
+            
+            try {
+                const data = JSON.parse(msgRaw);
+                const texto = data.msg;
+                
+                if (data.id_cliente !== undefined && data.id_cliente !== null) {
+                    const idCliente = data.id_cliente;
+                    chatBox.innerHTML += `
+                        <div class="msg-huesped" style="cursor: pointer;" title="Responder"
+                             onclick="document.getElementById('chat-id-cliente').value = '${idCliente}'; document.getElementById('chat-input').focus();">
+                            <b>Huésped #${idCliente}:</b> ${texto}
+                        </div>`;
+                } else {
+                    chatBox.innerHTML += `<div class="msg-system">${texto}</div>`;
+                }
+            } catch (e) {
+                chatBox.innerHTML += `<div class="msg-huesped"><b>Mensaje:</b> ${msgRaw}</div>`;
+            }
+            chatBox.scrollTop = chatBox.scrollHeight;
+        });
+
+        document.getElementById('chat-send').addEventListener('click', () => {
+            const idCliente = document.getElementById('chat-id-cliente').value;
+            const inputMsg = document.getElementById('chat-input').value;
+            
+            if(!idCliente || !inputMsg) return alert("Ingresa ID y mensaje.");
+
+            const payloadObject = { id_cliente: parseInt(idCliente), msg: inputMsg };
+            chatInstance.enviarMensaje(JSON.stringify(payloadObject));
+            
+            chatBox.innerHTML += `<div class="msg-admin"><b>Admin (a #${idCliente}):</b> ${inputMsg}</div>`;
+            document.getElementById('chat-input').value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+        });
+        
+        document.getElementById('chat-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') document.getElementById('chat-send').click();
+        });
+
+        cargarCuartos();
+        cargarReservas();
+        cargarHuespedes();
+    </script>
+</body>
+</html>
